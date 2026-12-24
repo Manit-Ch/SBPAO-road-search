@@ -774,21 +774,49 @@
     });
   }
 
+  const brandLogoEl = document.querySelector(".brand-logo");
+  const brandTextEl = document.querySelector(".brand-text");
+  let lastBrandLogoSize = 0;
+
+  function syncBrandLogoSize() {
+    if (!brandLogoEl || !brandTextEl) return;
+    const rawHeight = Math.round(brandTextEl.getBoundingClientRect().height);
+    if (!rawHeight) return;
+    const clamped = Math.max(56, Math.min(112, rawHeight));
+    if (lastBrandLogoSize && Math.abs(clamped - lastBrandLogoSize) <= 2) {
+      return;
+    }
+    lastBrandLogoSize = clamped;
+    brandLogoEl.style.setProperty("--brand-logo-size", `${clamped}px`);
+  }
+
   let resizeRaf = null;
   window.addEventListener("resize", () => {
     if (typeof requestAnimationFrame !== "function") {
       updateDistrictToggleUI();
+      syncBrandLogoSize();
       return;
     }
     if (resizeRaf) cancelAnimationFrame(resizeRaf);
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = null;
       updateDistrictToggleUI();
+      syncBrandLogoSize();
     });
   });
 
+  if (brandTextEl && typeof ResizeObserver === "function") {
+    const brandResizeObserver = new ResizeObserver(() => {
+      syncBrandLogoSize();
+    });
+    brandResizeObserver.observe(brandTextEl);
+  }
+
   if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
-    document.fonts.ready.then(() => updateDistrictToggleUI());
+    document.fonts.ready.then(() => {
+      updateDistrictToggleUI();
+      syncBrandLogoSize();
+    });
   }
 
   for (const btn of copyDevLineBtns) {
@@ -959,4 +987,5 @@
   updateStatusUI();
   renderDistrictChips();
   renderResults();
+  syncBrandLogoSize();
 })();

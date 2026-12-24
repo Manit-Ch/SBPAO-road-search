@@ -318,13 +318,13 @@ a {
 .brand {
   display: flex;
   align-items: center;
-  gap: clamp(0.75rem, 0.55rem + 0.6vw, 1.15rem);
+  gap: clamp(0.7rem, 0.5rem + 0.6vw, 1.15rem);
   min-inline-size: 0;
   flex: 1 1 250px;
 }
 
 .brand-logo {
-  inline-size: clamp(64px, 56px + 2vw, 84px);
+  inline-size: min(clamp(56px, var(--brand-logo-size, 76px), 112px), 28vw);
   block-size: auto;
   aspect-ratio: 1 / 1;
   object-fit: contain;
@@ -332,10 +332,12 @@ a {
   background: #ffffff;
   padding: 4px;
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
 }
 
 .brand-text {
   min-inline-size: 0;
+  flex: 1 1 auto;
 }
 
 .brand-text h1 {
