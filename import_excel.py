@@ -11,11 +11,29 @@ import csv
 import datetime as dt
 import json
 import re
+import subprocess
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 OUTPUT_JS = DATA_DIR / "roads-data.js"
+INDEX_HTML = BASE_DIR / "index.html"
+LIVE_URL = "https://manit-ch.github.io/SBPAO-road-search/"
+
+THAI_MONTH_SHORT = {
+    "มกราคม": "ม.ค.",
+    "กุมภาพันธ์": "ก.พ.",
+    "มีนาคม": "มี.ค.",
+    "เมษายน": "เม.ย.",
+    "พฤษภาคม": "พ.ค.",
+    "มิถุนายน": "มิ.ย.",
+    "กรกฎาคม": "ก.ค.",
+    "สิงหาคม": "ส.ค.",
+    "กันยายน": "ก.ย.",
+    "ตุลาคม": "ต.ค.",
+    "พฤศจิกายน": "พ.ย.",
+    "ธันวาคม": "ธ.ค.",
+}
 
 HEADER_MAP = {
     "code": ["code", "รหัสสายทาง", "รหัส", "สายทางเลขที่", "หมายเลขสายทาง"],
@@ -62,6 +80,21 @@ def load_existing_meta() -> dict[str, object]:
         return {}
 
 
+def shorten_order_title(title: str) -> str:
+    """ย่อชื่อคำสั่งให้พอดี 1 บรรทัดบนมือถือ เช่น คำสั่งองค์การบริหารส่วนจังหวัดสระบุรี ที่ 3666/2569 -> คำสั่งที่ 3666/2569"""
+    m = re.search(r"ที่\s*([\d/]+)", title)
+    if m and "คำสั่ง" in title:
+        return f"คำสั่งที่ {m.group(1)}"
+    return title.strip()
+
+
+def shorten_thai_date(date_text: str) -> str:
+    result = date_text.strip()
+    for full, abbr in THAI_MONTH_SHORT.items():
+        result = result.replace(full, abbr)
+    return result
+
+
 def detect_order_meta_from_rows(rows: list[list[str]], header_idx: int) -> tuple[str, str]:
     """ตรวจจับชื่อคำสั่งและวันที่จากบรรทัดหัวกระดาษด้านบนของ CSV/Excel (ถ้ามี)"""
     for row in rows[:header_idx]:
@@ -69,10 +102,95 @@ def detect_order_meta_from_rows(rows: list[list[str]], header_idx: int) -> tuple
         if "คำสั่ง" in joined:
             m = re.search(r"(คำสั่ง.+?)(?:\s+ลงวันที่\s+(.+))?$", joined)
             if m:
-                title = m.group(1).strip()
-                date = (m.group(2) or "").strip()
+                title = shorten_order_title(m.group(1).strip())
+                date = shorten_thai_date((m.group(2) or "").strip())
                 return title, date
     return "", ""
+
+
+def compute_next_cache_version(html_text: str, today_str: str | None = None) -> str:
+    today = today_str or dt.date.today().strftime("%Y%m%d")
+    matches = re.findall(r"\?v=(\d{8})-(\d+)", html_text)
+    same_day = [int(seq) for date_part, seq in matches if date_part == today]
+    next_seq = (max(same_day) + 1) if same_day else 1
+    return f"{today}-{next_seq}"
+
+
+def bump_cache_buster(index_html: Path = INDEX_HTML, today_str: str | None = None) -> str | None:
+    """อัปเดตเลข ?v= ท้ายไฟล์ styles.css / roads-data.js / app.js เพื่อกันมือถือดึงไฟล์เก่าจาก cache"""
+    if not index_html.exists():
+        return None
+    text = index_html.read_text(encoding="utf-8")
+    new_version = compute_next_cache_version(text, today_str=today_str)
+    pattern = re.compile(
+        r'((?:href|src)="\./(?:styles\.css|data/roads-data\.js|app\.js))(?:\?v=[^"]*)?(")'
+    )
+    updated, count = pattern.subn(rf"\1?v={new_version}\2", text)
+    if count == 0:
+        return None
+    index_html.write_text(updated, encoding="utf-8")
+    return new_version
+
+
+def push_to_github(base_dir: Path, order_title: str, new_version: str | None) -> int:
+    """commit และ push ไฟล์ข้อมูลที่อัปเดตขึ้น GitHub Pages"""
+    files_to_stage = ["data/roads-data.js"]
+    if (base_dir / "index.html").exists():
+        files_to_stage.append("index.html")
+
+    add_res = subprocess.run(
+        ["git", "add", "--", *files_to_stage],
+        cwd=base_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if add_res.returncode != 0:
+        print(f"ไม่สามารถเตรียมไฟล์ (git add) ได้: {add_res.stderr.strip()}")
+        return 1
+
+    diff_res = subprocess.run(
+        ["git", "diff", "--cached", "--quiet"],
+        cwd=base_dir,
+    )
+    if diff_res.returncode == 0:
+        print("ไม่พบการเปลี่ยนแปลงใหม่สำหรับส่งขึ้น GitHub")
+        return 0
+
+    label = order_title or "roads"
+    ver = f" ({new_version})" if new_version else ""
+    commit_msg = f"Update roads data: {label}{ver}"
+
+    commit_res = subprocess.run(
+        ["git", "commit", "-m", commit_msg],
+        cwd=base_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if commit_res.returncode != 0:
+        print(f"commit ไม่สำเร็จ: {commit_res.stderr.strip() or commit_res.stdout.strip()}")
+        return 1
+
+    print("กำลังส่งข้อมูลขึ้น GitHub...")
+    push_res = subprocess.run(
+        ["git", "push"],
+        cwd=base_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if push_res.returncode != 0:
+        print(f"ส่งขึ้น GitHub (git push) ไม่สำเร็จ: {push_res.stderr.strip() or push_res.stdout.strip()}")
+        print("หมายเหตุ: ข้อมูลในเครื่องอัปเดตแล้ว กรุณาตรวจสอบอินเทอร์เน็ตแล้วลอง push ใหม่อีกครั้ง")
+        return 1
+
+    print("\nส่งขึ้น GitHub สำเร็จแล้ว!")
+    print(f"รอ GitHub Pages รีบิลด์ประมาณ 30-60 วินาที แล้วเปิดที่: {LIVE_URL}")
+    return 0
 
 
 def find_source_file(explicit_path: str | None = None) -> Path:
@@ -150,19 +268,21 @@ def rows_to_records(rows: list[list[str]]) -> list[dict[str, str]]:
 
 def build_source_text(order_title: str, order_date: str, fallback: str) -> str:
     if order_title and order_date:
-        return f"แนบท้าย{order_title} ลงวันที่ {order_date}"
+        return f"{order_title} ({order_date})"
     if order_title:
-        return f"แนบท้าย{order_title}"
+        return order_title
     return fallback
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="อัปเดต data/roads-data.js จากไฟล์ Excel หรือ CSV")
     parser.add_argument("source", nargs="?", help="พาธไฟล์ .xlsx หรือ .csv (เว้นว่างจะใช้ไฟล์ล่าสุดใน data/)")
-    parser.add_argument("--order-title", help="ชื่อ/เลขที่คำสั่งใหม่")
-    parser.add_argument("--order-date", help="วันที่คำสั่งใหม่")
+    parser.add_argument("--order-title", help="ชื่อ/เลขที่คำสั่งใหม่ (แบบย่อ เช่น คำสั่งที่ 3666/2569)")
+    parser.add_argument("--order-date", help="วันที่คำสั่งใหม่ (แบบย่อ เช่น 29 ก.ย. 2569)")
     parser.add_argument("--order-url", help="ลิงก์ PDF คำสั่งใหม่ (Google Drive / https://...)")
-    parser.add_argument("--interactive", action="store_true", help="ถามยืนยันข้อมูลคำสั่งและลิงก์ PDF ทีละบรรทัด")
+    parser.add_argument("--interactive", action="store_true", help="ถามยืนยันข้อมูลคำสั่ง ลิงก์ PDF และการ push ขึ้น GitHub")
+    parser.add_argument("--push", action="store_true", help="ส่งไฟล์ขึ้น GitHub Pages อัตโนมัติหลังอัปเดต")
+    parser.add_argument("--no-bump", action="store_true", help="ไม่ต้องอัปเดตเลข ?v= ใน index.html")
     args = parser.parse_args()
 
     source = find_source_file(args.source)
@@ -224,11 +344,23 @@ def main() -> int:
         f"window.ROADS_DATA = {json.dumps(records, ensure_ascii=False, indent=2)};\n"
     )
     OUTPUT_JS.write_text(js_content, encoding="utf-8")
+    new_version = None if args.no_bump else bump_cache_buster(INDEX_HTML)
+
     print(f"\nสำเร็จ! อัปเดตข้อมูลทั้งหมด {len(records)} สายทาง -> {OUTPUT_JS}")
     if order_title:
-        print(f"คำสั่งอ้างอิง: {order_title} ลงวันที่ {order_date}")
+        print(f"คำสั่งอ้างอิง: {order_title} ({order_date})" if order_date else f"คำสั่งอ้างอิง: {order_title}")
     if order_url:
         print(f"ลิงก์ PDF: {order_url}")
+    if new_version:
+        print(f"อัปเดตเลขรุ่นกัน cache ใน index.html -> ?v={new_version}")
+
+    should_push = args.push
+    if args.interactive and not should_push:
+        ans = input("\nต้องการอัปเดตขึ้นเว็บ GitHub เลยไหม? (Y/N) [N]: ").strip().lower()
+        should_push = ans in ("y", "yes", "ใช่", "ตกลง")
+
+    if should_push:
+        return push_to_github(BASE_DIR, order_title, new_version)
     return 0
 
 
