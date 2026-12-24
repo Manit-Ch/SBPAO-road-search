@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261224-3">
 </head>
 <body>
   <a class="skip-link" href="#results-heading">ข้ามไปยังผลการค้นหา</a>
@@ -97,8 +97,8 @@
         rel="noopener noreferrer"
         hidden
       >
-        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-        <span>เปิดดูคำสั่ง (PDF)</span>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <span>ดู PDF</span>
       </a>
     </div>
 
@@ -131,6 +131,16 @@
           <fieldset class="district-fieldset">
             <legend class="district-legend">กรองตามอำเภอ</legend>
             <div id="district-chips" class="chip-group" role="group" aria-label="ตัวกรองอำเภอ"></div>
+            <button
+              type="button"
+              id="toggle-districts-btn"
+              class="districts-toggle-btn"
+              aria-expanded="false"
+              aria-controls="district-chips"
+              hidden
+            >
+              แสดงอำเภอทั้งหมด
+            </button>
           </fieldset>
         </form>
       </search>
@@ -299,7 +309,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
-  <script src="./data/roads-data.js"></script>
-  <script src="./app.js"></script>
+  <script src="./data/roads-data.js?v=20261224-3"></script>
+  <script src="./app.js?v=20261224-3"></script>
 </body>
 </html>

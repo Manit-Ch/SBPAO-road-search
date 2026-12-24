@@ -475,13 +475,13 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
-  flex-wrap: wrap;
+  gap: 0.65rem;
+  flex-wrap: nowrap;
   background: var(--surface);
   border: 1px solid var(--brand-soft-border);
   border-inline-start: 4px solid var(--accent);
   border-radius: var(--radius-md);
-  padding: 0.8rem 1.05rem;
+  padding: 0.65rem 0.85rem;
   margin-bottom: 1rem;
   box-shadow: var(--shadow-sm);
 }
@@ -493,34 +493,38 @@ a {
 .order-bar-info {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.1rem;
   min-inline-size: 0;
-  flex: 1 1 240px;
+  flex: 1 1 auto;
 }
 
 .order-bar-label {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8rem;
+  gap: 0.3rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: var(--accent);
   letter-spacing: 0.01em;
 }
 
 .order-bar-text {
-  font-size: 0.96rem;
+  font-size: clamp(0.86rem, 0.8rem + 0.22vw, 0.96rem);
   font-weight: 600;
   color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .btn-order-pdf {
+  flex: 0 0 auto;
   background: var(--brand-soft);
   color: var(--brand-soft-text);
   border-color: var(--brand-soft-border);
-  font-size: 0.93rem;
-  min-block-size: 42px;
-  padding: 0.45rem 0.95rem;
+  font-size: 0.88rem;
+  min-block-size: 40px;
+  padding: 0.4rem 0.78rem;
 }
 
 .btn-order-pdf:hover {
@@ -744,9 +748,49 @@ a {
 }
 
 .chip-group {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
+}
+
+.chip-group[data-collapsed="true"] {
+  overflow: hidden;
+}
+
+.districts-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  min-block-size: 36px;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--brand);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .districts-toggle-btn {
+    min-block-size: 42px;
+    padding-inline: 1rem;
+  }
+}
+
+.districts-toggle-btn:hover {
+  background: var(--brand-soft);
+  border-style: solid;
+  border-color: var(--brand);
+  color: var(--brand-soft-text);
+}
+
+.districts-toggle-btn[hidden] {
+  display: none;
 }
 
 .chip {

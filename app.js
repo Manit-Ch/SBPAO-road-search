@@ -17,6 +17,7 @@
   const searchInput = document.getElementById("search-input");
   const clearSearchBtn = document.getElementById("clear-search-btn");
   const districtChipsEl = document.getElementById("district-chips");
+  const toggleDistrictsBtn = document.getElementById("toggle-districts-btn");
   const resultsHeading = document.getElementById("results-heading");
   const resultsCount = document.getElementById("results-count");
   const sourceBadge = document.getElementById("data-source-badge");
@@ -60,6 +61,7 @@
   };
   let isCustomData = false;
   let selectedDistrict = "ทั้งหมด";
+  let isDistrictsExpanded = false;
   let toastTimer = null;
 
   function getSavedTheme() {
@@ -305,6 +307,76 @@
     return ["ทั้งหมด", ...list];
   }
 
+  function updateDistrictToggleUI() {
+    if (!toggleDistrictsBtn || !districtChipsEl) return;
+    const chips = Array.from(districtChipsEl.querySelectorAll(".chip"));
+    if (chips.length === 0) {
+      toggleDistrictsBtn.hidden = true;
+      districtChipsEl.style.maxBlockSize = "";
+      districtChipsEl.removeAttribute("data-collapsed");
+      return;
+    }
+
+    // Measure distinct wrapped rows cleanly with no clipping
+    districtChipsEl.style.maxBlockSize = "";
+    districtChipsEl.removeAttribute("data-collapsed");
+
+    const rowTops = [];
+    const chipRowIndex = new Map();
+    for (const chip of chips) {
+      const top = chip.offsetTop;
+      let rowIdx = rowTops.findIndex((t) => Math.abs(t - top) < 8);
+      if (rowIdx === -1) {
+        rowTops.push(top);
+        rowIdx = rowTops.length - 1;
+      }
+      chipRowIndex.set(chip, rowIdx);
+    }
+
+    if (rowTops.length <= 2) {
+      toggleDistrictsBtn.hidden = true;
+      toggleDistrictsBtn.setAttribute("aria-expanded", "false");
+      return;
+    }
+
+    toggleDistrictsBtn.hidden = false;
+    toggleDistrictsBtn.setAttribute("aria-expanded", String(isDistrictsExpanded));
+
+    if (isDistrictsExpanded) {
+      toggleDistrictsBtn.textContent = "▲ ย่อรายการอำเภอ";
+      return;
+    }
+
+    const firstRowTop = rowTops[0];
+    let secondRowBottom = 0;
+    let hiddenCount = 0;
+    let selectedHidden = false;
+    for (const chip of chips) {
+      const rIdx = chipRowIndex.get(chip);
+      if (rIdx < 2) {
+        secondRowBottom = Math.max(
+          secondRowBottom,
+          chip.offsetTop + chip.offsetHeight - firstRowTop
+        );
+      } else {
+        hiddenCount++;
+        if (chip.textContent === selectedDistrict) {
+          selectedHidden = true;
+        }
+      }
+    }
+
+    if (secondRowBottom > 0) {
+      // +2px breathing room so bottom chip borders/shadows are never clipped
+      districtChipsEl.style.maxBlockSize = `${secondRowBottom + 2}px`;
+      districtChipsEl.setAttribute("data-collapsed", "true");
+    }
+
+    toggleDistrictsBtn.textContent = selectedHidden
+      ? `▼ แสดงเพิ่ม (+${hiddenCount} • เลือก: ${selectedDistrict})`
+      : `▼ แสดงอำเภอทั้งหมด (+${hiddenCount})`;
+  }
+
   function renderDistrictChips() {
     const districts = getDistricts();
     if (!districts.includes(selectedDistrict)) {
@@ -323,11 +395,13 @@
         for (const el of districtChipsEl.querySelectorAll(".chip")) {
           el.setAttribute("aria-pressed", String(el.textContent === dist));
         }
+        updateDistrictToggleUI();
         renderResults();
       });
       fragment.appendChild(btn);
     }
     districtChipsEl.replaceChildren(fragment);
+    updateDistrictToggleUI();
   }
 
   function getQueryTokens() {
@@ -693,6 +767,30 @@
     document.getElementById("header-copy-dev-line-btn"),
     document.getElementById("copy-dev-line-btn"),
   ].filter(Boolean);
+  if (toggleDistrictsBtn) {
+    toggleDistrictsBtn.addEventListener("click", () => {
+      isDistrictsExpanded = !isDistrictsExpanded;
+      updateDistrictToggleUI();
+    });
+  }
+
+  let resizeRaf = null;
+  window.addEventListener("resize", () => {
+    if (typeof requestAnimationFrame !== "function") {
+      updateDistrictToggleUI();
+      return;
+    }
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = null;
+      updateDistrictToggleUI();
+    });
+  });
+
+  if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
+    document.fonts.ready.then(() => updateDistrictToggleUI());
+  }
+
   for (const btn of copyDevLineBtns) {
     btn.addEventListener("click", () => {
       const linePhone = btn.getAttribute("data-copy-phone");
