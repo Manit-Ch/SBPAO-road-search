@@ -402,6 +402,18 @@ a {
   background: rgba(255, 255, 255, 0.14);
 }
 
+@media (max-width: 560px) {
+  .header-dev {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.12rem;
+  }
+
+  .header-dev-sep {
+    display: none;
+  }
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -509,7 +521,7 @@ a {
 }
 
 .order-bar-text {
-  font-size: clamp(0.86rem, 0.8rem + 0.22vw, 0.96rem);
+  font-size: clamp(0.82rem, 0.74rem + 0.25vw, 0.96rem);
   font-weight: 600;
   color: var(--text-strong);
   white-space: nowrap;
@@ -524,7 +536,13 @@ a {
   border-color: var(--brand-soft-border);
   font-size: 0.88rem;
   min-block-size: 40px;
-  padding: 0.4rem 0.78rem;
+  padding: 0.4rem 0.72rem;
+}
+
+@media (pointer: coarse) {
+  .btn-order-pdf {
+    min-block-size: 44px;
+  }
 }
 
 .btn-order-pdf:hover {
@@ -660,13 +678,14 @@ a {
 
 .search-input-row {
   display: flex;
-  gap: 0.55rem;
-  flex-wrap: wrap;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+  align-items: stretch;
 }
 
 .search-input-wrap {
   position: relative;
-  flex: 1 1 220px;
+  flex: 1 1 auto;
   min-inline-size: 0;
   display: flex;
   align-items: center;
@@ -704,7 +723,7 @@ a {
 
 .clear-btn {
   position: absolute;
-  inset-inline-end: 0.35rem;
+  inset-inline-end: 0.2rem;
   min-inline-size: 38px;
   min-block-size: 38px;
   border: none;
@@ -714,6 +733,13 @@ a {
   line-height: 1;
   border-radius: 50%;
   cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .clear-btn {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
 }
 
 .clear-btn:hover {
@@ -726,9 +752,10 @@ a {
 }
 
 .search-submit-btn {
+  flex: 0 0 auto;
   min-block-size: 48px;
-  padding-inline: 1.35rem;
-  font-size: 1rem;
+  padding-inline: clamp(0.85rem, 0.55rem + 1.2vw, 1.35rem);
+  font-size: clamp(0.92rem, 0.88rem + 0.2vw, 1rem);
 }
 
 /* District Chips */
@@ -777,7 +804,7 @@ a {
 
 @media (pointer: coarse) {
   .districts-toggle-btn {
-    min-block-size: 42px;
+    min-block-size: 44px;
     padding-inline: 1rem;
   }
 }
