@@ -262,7 +262,7 @@
     // Official order reference bar
     const orderDisplayText =
       dataMeta.orderTitle && dataMeta.orderDate
-        ? `${dataMeta.orderTitle} ลงวันที่ ${dataMeta.orderDate}`
+        ? `${dataMeta.orderTitle} (${dataMeta.orderDate})`
         : dataMeta.orderTitle || dataMeta.source || "";
     const safeOrderUrl = sanitizeHttpUrl(dataMeta.orderUrl);
 
