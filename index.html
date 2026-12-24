@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b1220">
+  <script>
+    (function () {
+      var theme = "dark";
+      try {
+        if (localStorage.getItem("sbpao_theme") === "light") theme = "light";
+      } catch (e) {}
+      document.documentElement.setAttribute("data-theme", theme);
+      var cs = document.querySelector('meta[name="color-scheme"]');
+      if (cs) cs.setAttribute("content", theme);
+      var tc = document.querySelector('meta[name="theme-color"]');
+      if (tc) tc.setAttribute("content", theme === "light" ? "#0f2b5b" : "#0b1220");
+    })();
+  </script>
+  <meta name="description" content="ระบบค้นหาสายทาง อบจ.สระบุรี พร้อมผู้รับผิดชอบและเบอร์โทรศัพท์สำหรับนายช่างรังวัด สำนักงานที่ดิน">
+  <title>ค้นหาสายทาง อบจ.สระบุรี</title>
+  <link rel="icon" type="image/png" href="./assets/logo.png">
+  <link rel="apple-touch-icon" href="./assets/logo.png">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#results-heading">ข้ามไปยังผลการค้นหา</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./assets/logo.png" alt="ตราสัญลักษณ์สำนักช่าง อบจ.สระบุรี" class="brand-logo" width="84" height="84">
+        <div class="brand-text">
+          <h1>ค้นหาสายทาง อบจ.สระบุรี</h1>
+          <p class="subtitle">สำหรับนายช่างรังวัด สำนักงานที่ดิน • ค้นหาชื่อถนนและโทรติดต่อผู้รับผิดชอบ</p>
+          <p class="header-dev">
+            <span>ผู้พัฒนาโปรแกรม <strong>นายมานิตย์ ชูศรีจันทร์</strong> ตำแหน่ง วิศวกรโยธาชำนาญการ</span>
+            <span class="header-dev-sep" aria-hidden="true">|</span>
+            <span>แจ้งปัญหาการใช้งาน โทร. <a href="tel:0969797458" class="header-dev-phone">0969797458</a></span>
+            <span class="header-dev-sep" aria-hidden="true">|</span>
+            <span>LINE (เพิ่มเพื่อนด้วยเบอร์): <button type="button" id="header-copy-dev-line-btn" class="header-dev-line" data-copy-phone="0840107035" title="คลิกเพื่อคัดลอกเบอร์ LINE">0840107035</button></span>
+          </p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          class="btn btn-outline-light theme-toggle-btn"
+          aria-pressed="true"
+          aria-label="สลับเป็นโหมดสว่าง"
+          title="สลับเป็นโหมดสว่าง"
+        >
+          <span class="theme-option theme-option-dark">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <span>โหมดสว่าง</span>
+          </span>
+          <span class="theme-option theme-option-light">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span>โหมดมืด</span>
+          </span>
+        </button>
+        <button type="button" id="open-manager-btn" class="btn btn-outline-light">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>จัดการข้อมูล</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <div id="sample-banner" class="notice-banner" role="note" hidden>
+      <div class="notice-content">
+        <strong>หมายเหตุข้อมูลตัวอย่าง:</strong>
+        <span id="sample-banner-text">ขณะนี้กำลังแสดงข้อมูลตัวอย่างเพื่อทดสอบระบบ กรุณานำเข้าข้อมูลสายทางจริงผ่านปุ่ม “จัดการข้อมูล” หรือแก้ไขไฟล์ Excel/CSV ในโฟลเดอร์ <code>data/</code></span>
+      </div>
+      <button type="button" id="dismiss-banner-btn" class="icon-btn" aria-label="ปิดคำแนะนำ">×</button>
+    </div>
+
+    <div id="order-bar" class="order-bar" role="region" aria-label="เอกสารคำสั่งเฝ้าระวังชี้แนวเขต" hidden>
+      <div class="order-bar-info">
+        <span class="order-bar-label">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>เอกสารอ้างอิง</span>
+        </span>
+        <p id="order-bar-text" class="order-bar-text"></p>
+      </div>
+      <a
+        id="order-pdf-link"
+        class="btn btn-order-pdf"
+        href="#"
+        target="_blank"
+        rel="noopener noreferrer"
+        hidden
+      >
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <span>เปิดดูคำสั่ง (PDF)</span>
+      </a>
+    </div>
+
+    <section class="search-panel" aria-label="ค้นหาสายทาง">
+      <search>
+        <form id="search-form" class="search-form" action="#results-section" method="GET" novalidate>
+          <div class="search-field-group">
+            <label for="search-input" class="search-label">ค้นหาชื่อสายทาง รหัสสายทาง ตำบล อำเภอ หรือชื่อผู้รับผิดชอบ</label>
+            <div class="search-input-row">
+              <div class="search-input-wrap">
+                <svg class="search-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input
+                  type="search"
+                  id="search-input"
+                  name="q"
+                  class="search-input"
+                  placeholder="เช่น บ้านหมอ, หนองปลาไหล, สบ.ถ. 1-0010..."
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="search"
+                >
+                <button type="button" id="clear-search-btn" class="clear-btn" aria-label="ล้างคำค้นหา" hidden>×</button>
+              </div>
+              <button type="submit" class="btn btn-primary search-submit-btn">ค้นหา</button>
+            </div>
+          </div>
+
+          <fieldset class="district-fieldset">
+            <legend class="district-legend">กรองตามอำเภอ</legend>
+            <div id="district-chips" class="chip-group" role="group" aria-label="ตัวกรองอำเภอ"></div>
+          </fieldset>
+        </form>
+      </search>
+    </section>
+
+    <section id="results-section" class="results-section" aria-labelledby="results-heading">
+      <div class="results-bar">
+        <h2 id="results-heading" class="results-heading" tabindex="-1">รายการสายทาง</h2>
+        <div class="results-meta">
+          <span id="results-count" class="results-count" role="status" aria-live="polite">กำลังโหลด...</span>
+          <span id="data-source-badge" class="source-badge"></span>
+        </div>
+      </div>
+
+      <div id="results-container" class="results-container">
+        <div id="results-grid" class="results-grid"></div>
+        <div id="empty-state" class="empty-state" hidden>
+          <svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
+          <h3>ไม่พบสายทางที่ตรงกับคำค้นหา</h3>
+          <p>ลองใช้คำค้นหาสั้นลง เช่น ชื่อหมู่บ้าน ตำบล หรือเปลี่ยนตัวกรองอำเภอเป็น “ทั้งหมด”</p>
+          <button type="button" id="reset-filters-btn" class="btn btn-secondary">แสดงสายทางทั้งหมด</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p class="footer-org">สำนักช่าง องค์การบริหารส่วนจังหวัดสระบุรี • ระบบช่วยค้นหาสายทางสำหรับประสานงานรังวัด</p>
+    <p id="footer-updated" class="footer-meta"></p>
+    <div class="footer-dev" aria-label="ข้อมูลผู้พัฒนาโปรแกรม">
+      <p class="footer-dev-name">
+        ผู้พัฒนาโปรแกรม <strong>นายมานิตย์ ชูศรีจันทร์</strong> ตำแหน่ง วิศวกรโยธาชำนาญการ
+      </p>
+      <p class="footer-dev-contact">
+        <span>แจ้งปัญหาการใช้งาน โทร. <a href="tel:0969797458" class="footer-link footer-phone">0969797458</a></span>
+        <span class="footer-sep" aria-hidden="true">•</span>
+        <span>LINE (เพิ่มเพื่อนด้วยเบอร์): <button type="button" id="copy-dev-line-btn" class="footer-copy-line" data-copy-phone="0840107035" title="คลิกเพื่อคัดลอกเบอร์ LINE">0840107035</button></span>
+      </p>
+    </div>
+  </footer>
+
+  <dialog id="manager-dialog" class="manager-dialog" aria-labelledby="manager-dialog-title">
+    <div class="dialog-header">
+      <h2 id="manager-dialog-title">จัดการข้อมูลสายทาง</h2>
+      <button type="button" id="close-manager-btn" class="icon-btn" aria-label="ปิดหน้าต่างจัดการข้อมูล">×</button>
+    </div>
+
+    <div class="dialog-body">
+      <section class="dialog-section">
+        <h3>อัปเดตข้อมูลคำสั่งเฝ้าระวังชี้แนวเขต</h3>
+        <p class="dialog-hint">
+          หากมีคำสั่งฉบับใหม่ ให้แก้ชื่อคำสั่ง วันที่ และวางลิงก์ไฟล์ PDF จาก Google Drive ด้านล่าง จากนั้นกด “บันทึกข้อมูลคำสั่ง” แล้วกด “ส่งออก roads-data.js” เพื่อนำไปแทนที่ไฟล์ในโฟลเดอร์ <code>data/</code>
+        </p>
+        <form id="order-meta-form" class="order-meta-form" novalidate>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="meta-order-title">ชื่อคำสั่ง / เลขที่คำสั่ง</label>
+              <input type="text" id="meta-order-title" name="orderTitle" placeholder="เช่น คำสั่ง อบจ.สระบุรี ที่ 3666/2569" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="meta-order-date">ลงวันที่</label>
+              <input type="text" id="meta-order-date" name="orderDate" placeholder="เช่น 29 กันยายน 2569" autocomplete="off">
+            </div>
+            <div class="form-field form-field-full">
+              <label for="meta-order-url">ลิงก์ไฟล์คำสั่ง (PDF / Google Drive)</label>
+              <input type="url" id="meta-order-url" name="orderUrl" placeholder="https://drive.google.com/file/d/..." autocomplete="off">
+            </div>
+          </div>
+          <p id="order-meta-error" class="form-error" role="alert" hidden></p>
+          <div class="form-submit-row">
+            <button type="submit" class="btn btn-primary">บันทึกข้อมูลคำสั่ง</button>
+          </div>
+        </form>
+      </section>
+
+      <hr class="dialog-divider">
+
+      <section class="dialog-section">
+        <h3>นำเข้า / ส่งออกไฟล์ข้อมูล</h3>
+        <p class="dialog-hint">
+          รองรับไฟล์ <strong>.CSV</strong> (บันทึกแบบ UTF-8 จาก Excel ได้) เมื่อนำเข้าแล้วข้อมูลจะถูกบันทึกในเบราว์เซอร์เครื่องนี้ทันที
+          หากต้องการอัปเดตให้ทุกเครื่องเห็นเหมือนกัน ให้กด “ส่งออก roads-data.js” ไปแทนที่ไฟล์ในโฟลเดอร์ <code>data/</code>
+        </p>
+        <div class="dialog-actions">
+          <label for="csv-import-input" class="btn btn-primary file-btn">
+            <span>นำเข้าไฟล์ CSV</span>
+            <input type="file" id="csv-import-input" accept=".csv,text/csv" class="visually-hidden">
+          </label>
+          <button type="button" id="download-template-btn" class="btn btn-secondary">ดาวน์โหลดต้นแบบ CSV</button>
+          <button type="button" id="export-js-btn" class="btn btn-secondary">ส่งออก roads-data.js</button>
+          <button type="button" id="export-csv-btn" class="btn btn-secondary">ส่งออก CSV</button>
+          <button type="button" id="reset-default-btn" class="btn btn-danger-outline">รีเซ็ตเป็นข้อมูลหลักจากไฟล์</button>
+        </div>
+      </section>
+
+      <hr class="dialog-divider">
+
+      <section class="dialog-section">
+        <h3>เพิ่มสายทางใหม่</h3>
+        <form id="add-road-form" class="add-road-form" novalidate>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="add-code">รหัสสายทาง</label>
+              <input type="text" id="add-code" name="code" placeholder="เช่น สบ.ถ. 1-0099" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="add-district">อำเภอ <span class="req" aria-hidden="true">*</span></label>
+              <input type="text" id="add-district" name="district" list="saraburi-districts" placeholder="เช่น บ้านหมอ" required autocomplete="off">
+              <datalist id="saraburi-districts">
+                <option value="เมืองสระบุรี"></option>
+                <option value="บ้านหมอ"></option>
+                <option value="แก่งคอย"></option>
+                <option value="หนองแค"></option>
+                <option value="พระพุทธบาท"></option>
+                <option value="เสาไห้"></option>
+                <option value="วิหารแดง"></option>
+                <option value="หนองแซง"></option>
+                <option value="หนองโดน"></option>
+                <option value="ดอนพุด"></option>
+                <option value="วังม่วง"></option>
+                <option value="มวกเหล็ก"></option>
+                <option value="เฉลิมพระเกียรติ"></option>
+              </datalist>
+            </div>
+            <div class="form-field form-field-full">
+              <label for="add-name">ชื่อสายทาง <span class="req" aria-hidden="true">*</span></label>
+              <input type="text" id="add-name" name="name" placeholder="เช่น สายบ้าน... - บ้าน..." required autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="add-subdistrict">ตำบล</label>
+              <input type="text" id="add-subdistrict" name="subdistrict" placeholder="เช่น โคกใหญ่, หนองบัว" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="add-length">ระยะทาง (กม.)</label>
+              <input type="text" id="add-length" name="length_km" inputmode="decimal" placeholder="เช่น 3.50" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="add-owner">ผู้รับผิดชอบ <span class="req" aria-hidden="true">*</span></label>
+              <input type="text" id="add-owner" name="owner" placeholder="ชื่อ-นามสกุล" required autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="add-position">ตำแหน่ง / ฝ่าย</label>
+              <input type="text" id="add-position" name="position" placeholder="เช่น นายช่างโยธาชำนาญงาน" autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="add-phone">เบอร์โทรศัพท์หลัก <span class="req" aria-hidden="true">*</span></label>
+              <input type="tel" id="add-phone" name="phone" inputmode="tel" placeholder="เช่น 081-234-5678" required autocomplete="off">
+            </div>
+            <div class="form-field">
+              <label for="add-phone-alt">เบอร์สำรอง / สำนักงาน</label>
+              <input type="tel" id="add-phone-alt" name="phone_alt" inputmode="tel" placeholder="เช่น 036-222-111" autocomplete="off">
+            </div>
+            <div class="form-field form-field-full">
+              <label for="add-note">หมายเหตุ</label>
+              <input type="text" id="add-note" name="note" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" autocomplete="off">
+            </div>
+          </div>
+          <p id="add-form-error" class="form-error" role="alert" hidden></p>
+          <div class="form-submit-row">
+            <button type="submit" class="btn btn-primary">บันทึกสายทางใหม่</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
+  <script src="./data/roads-data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

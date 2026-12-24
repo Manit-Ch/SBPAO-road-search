@@ -1,0 +1,22 @@
+{
+  "name": "ค้นหาสายทาง อบจ.สระบุรี",
+  "short_name": "ถนน อบจ.สระบุรี",
+  "description": "โปรแกรมค้นหาสายทาง อบจ.สระบุรี พร้อมชื่อผู้รับผิดชอบและเบอร์ติดต่อสำหรับนายช่างรังวัด สำนักงานที่ดิน",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
