@@ -333,7 +333,7 @@
       chipRowIndex.set(chip, rowIdx);
     }
 
-    if (rowTops.length <= 2) {
+    if (rowTops.length <= 1) {
       toggleDistrictsBtn.hidden = true;
       toggleDistrictsBtn.setAttribute("aria-expanded", "false");
       return;
@@ -348,14 +348,14 @@
     }
 
     const firstRowTop = rowTops[0];
-    let secondRowBottom = 0;
+    let firstRowBottom = 0;
     let hiddenCount = 0;
     let selectedHidden = false;
     for (const chip of chips) {
       const rIdx = chipRowIndex.get(chip);
-      if (rIdx < 2) {
-        secondRowBottom = Math.max(
-          secondRowBottom,
+      if (rIdx < 1) {
+        firstRowBottom = Math.max(
+          firstRowBottom,
           chip.offsetTop + chip.offsetHeight - firstRowTop
         );
       } else {
@@ -366,9 +366,9 @@
       }
     }
 
-    if (secondRowBottom > 0) {
+    if (firstRowBottom > 0) {
       // +2px breathing room so bottom chip borders/shadows are never clipped
-      districtChipsEl.style.maxBlockSize = `${secondRowBottom + 2}px`;
+      districtChipsEl.style.maxBlockSize = `${firstRowBottom + 2}px`;
       districtChipsEl.setAttribute("data-collapsed", "true");
     }
 
