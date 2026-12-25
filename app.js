@@ -1099,17 +1099,31 @@
     const text = String(rawInput ?? "").trim();
     if (!text) return null;
 
-    // 1) Google Maps URL patterns: @lat,lon or q=lat,lon or !3dlat!4dlon or geo:lat,lon
+    // 1) Exact pin in Google Maps (!3dlat!4dlon) BEFORE camera center (@lat,lon), plus geo:/q=/ll=/query=
     const urlMatch =
+      text.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{2,3}\.\d+)/) ||
       text.match(/^geo:(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/i) ||
-      text.match(/@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/) ||
       text.match(/[?&](?:q|ll|query)=(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/i) ||
-      text.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{2,3}\.\d+)/);
+      text.match(/@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/);
     if (urlMatch) {
       const lat = Number(urlMatch[1]);
       const lon = Number(urlMatch[2]);
       if (lat >= 5 && lat <= 21 && lon >= 97 && lon <= 106) {
         return { lat, lon, inputType: "Google Maps" };
+      }
+    }
+
+    // 1.5) DMS format (e.g. 14°37'15.2"N 100°45'27.0"E)
+    const dmsMatch = text.match(
+      /(\d{1,2})\s*[°º]\s*(\d{1,2})\s*['′’]\s*(\d{1,2}(?:\.\d+)?)\s*["″”]\s*([NS])[\s,+]+(\d{2,3})\s*[°º]\s*(\d{1,2})\s*['′’]\s*(\d{1,2}(?:\.\d+)?)\s*["″”]\s*([EW])/i
+    );
+    if (dmsMatch) {
+      let lat = Number(dmsMatch[1]) + Number(dmsMatch[2]) / 60 + Number(dmsMatch[3]) / 3600;
+      let lon = Number(dmsMatch[5]) + Number(dmsMatch[6]) / 60 + Number(dmsMatch[7]) / 3600;
+      if (dmsMatch[4].toUpperCase() === "S") lat = -lat;
+      if (dmsMatch[8].toUpperCase() === "W") lon = -lon;
+      if (lat >= 5 && lat <= 21 && lon >= 97 && lon <= 106) {
+        return { lat, lon, inputType: "DMS" };
       }
     }
 
@@ -1612,11 +1626,31 @@
       runCoordinateCheck(parsed);
       showToast("สแกน QR พิกัดเรียบร้อยแล้ว");
     } else {
-      if (coordError) {
-        coordError.textContent = "พบข้อความจาก QR Code แต่ไม่พบพิกัดที่รองรับ (Lat/Lon, UTM 47N, Google Maps หรือ geo:)";
-        coordError.hidden = false;
+      const safeShortUrl = sanitizeHttpUrl(cleaned);
+      if (safeShortUrl && coordResultEl) {
+        if (coordError) coordError.hidden = true;
+        coordResultEl.innerHTML = `
+          <div class="verdict-card">
+            <p class="verdict-title">QR นี้เป็นลิงก์ย่อ (ไม่มีพิกัดในตัวลิงก์)</p>
+            <p class="verdict-disclaimer">
+              เว็บเบราว์เซอร์ไม่สามารถเปิดลิงก์ย่อ (เช่น <code>q.me-qr.com</code>, <code>maps.app.goo.gl</code>) แทนผู้ใช้ได้โดยตรง<br>
+              1) แตะปุ่มด้านล่างเพื่อเปิดดูหมุดใน Google Maps<br>
+              2) คัดลอกค่าพิกัด (เช่น <code>14.620878, 100.757498</code> หรือแบบ <code>14°37'15.2"N 100°45'27.0"E</code>) มาวางในช่องด้านบน
+            </p>
+            <div class="verdict-actions">
+              <a href="${escapeHtml(safeShortUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">เปิดลิงก์ QR เพื่อดูพิกัด</a>
+            </div>
+          </div>
+        `;
+        coordResultEl.hidden = false;
+        showToast("พบลิงก์ย่อ — แตะเปิดเพื่อดูพิกัดใน Google Maps");
+      } else {
+        if (coordError) {
+          coordError.textContent = "พบข้อความจาก QR Code แต่ไม่พบพิกัดที่รองรับ (Lat/Lon, DMS, UTM 47N, Google Maps หรือ geo:)";
+          coordError.hidden = false;
+        }
+        showToast("สแกน QR ได้ แต่ไม่ใช่รูปแบบพิกัด");
       }
-      showToast("สแกน QR ได้ แต่ไม่ใช่รูปแบบพิกัด");
     }
     return true;
   }
