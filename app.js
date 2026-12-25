@@ -1736,28 +1736,53 @@
       if (!file) return;
       try {
         if (qrStatus) qrStatus.textContent = "กำลังอ่าน QR Code จากรูปภาพ...";
-        const bitmap = await createImageBitmap(file);
+        let imgSource = null;
+        let imgWidth = 0;
+        let imgHeight = 0;
+        let revokeUrl = null;
+        try {
+          if (typeof createImageBitmap === "function") {
+            imgSource = await createImageBitmap(file);
+            imgWidth = imgSource.width;
+            imgHeight = imgSource.height;
+          }
+        } catch {
+          imgSource = null;
+        }
+        if (!imgSource) {
+          revokeUrl = URL.createObjectURL(file);
+          imgSource = await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = revokeUrl;
+          });
+          imgWidth = imgSource.naturalWidth || imgSource.width;
+          imgHeight = imgSource.naturalHeight || imgSource.height;
+        }
+
         let decoded = null;
         if (qrDetector) {
           try {
-            const codes = await qrDetector.detect(bitmap);
+            const codes = await qrDetector.detect(imgSource);
             if (codes.length > 0 && codes[0].rawValue) decoded = codes[0].rawValue;
           } catch {
             // Fall through to jsQR.
           }
         }
-        if (!decoded && typeof jsQR === "function") {
+        if (!decoded && typeof jsQR === "function" && imgWidth > 0 && imgHeight > 0) {
           const maxSide = 1280;
-          const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-          const w = Math.max(1, Math.round(bitmap.width * scale));
-          const h = Math.max(1, Math.round(bitmap.height * scale));
+          const scale = Math.min(1, maxSide / Math.max(imgWidth, imgHeight));
+          const w = Math.max(1, Math.round(imgWidth * scale));
+          const h = Math.max(1, Math.round(imgHeight * scale));
           const ctx = ensureQrCanvas(w, h);
           if (ctx) {
-            ctx.drawImage(bitmap, 0, 0, w, h);
+            ctx.drawImage(imgSource, 0, 0, w, h);
             decoded = decodeCanvasWithJsQr(w, h);
           }
         }
-        if (bitmap.close) bitmap.close();
+        if (imgSource && typeof imgSource.close === "function") imgSource.close();
+        if (revokeUrl) URL.revokeObjectURL(revokeUrl);
         if (decoded) {
           handleQrDecodedText(decoded);
         } else {
