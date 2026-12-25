@@ -671,18 +671,13 @@ a {
 .verdict-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-inline-start: 5px solid var(--accent);
+  border-inline-start: 4px solid var(--brand);
   border-radius: var(--radius-md);
-  padding: 0.95rem 1.05rem;
+  padding: 0.9rem 1.05rem;
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-}
-
-.verdict-card.is-near {
-  border-inline-start-color: var(--call);
-  background: var(--call-soft);
 }
 
 .verdict-title {
@@ -723,15 +718,9 @@ a {
 }
 
 .badge-distance {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  border: 1px solid var(--accent-border);
-}
-
-.badge-distance.is-near {
-  background: var(--call-soft);
-  color: var(--call-soft-text);
-  border-color: var(--call-soft-border);
+  background: var(--brand-soft);
+  color: var(--brand-soft-text);
+  border: 1px solid var(--brand-soft-border);
 }
 
 .map-card {

@@ -995,11 +995,9 @@
   const coordError = document.getElementById("coord-error");
   const coordResultEl = document.getElementById("coord-result");
   const roadMapEl = document.getElementById("road-map");
-  const thresholdChips = Array.from(document.querySelectorAll(".threshold-chip"));
 
   // ตั้งค่า URL ของ Cloudflare Worker สำหรับคลายลิงก์ย่อ QR (เช่น https://sbpao-qr-resolver.xxx.workers.dev)
   const SHORT_URL_RESOLVER_ENDPOINT = "https://sbpao-qr-resolver.m-choosrijan.workers.dev";
-  let coordThresholdMeters = 50;
   let lastCheckedCoord = null;
   let leafletMap = null;
   let roadLayersByCode = new Map();
@@ -1351,21 +1349,12 @@
 
   function renderCoordinateResult(coord, nearestList) {
     if (!coordResultEl) return;
-    const best = nearestList[0];
-    const isNear = Boolean(best && best.distMeters <= coordThresholdMeters);
     const utm = latLonToUtm47(coord.lat, coord.lon);
     const gmapsUrl = `https://www.google.com/maps?q=${coord.lat.toFixed(6)},${coord.lon.toFixed(6)}`;
-
-    const verdictTitle = best
-      ? isNear
-        ? `🟢 อยู่ในระยะใกล้สายทาง อบจ. (${formatDistance(best.distMeters)} ≤ ${coordThresholdMeters} ม.)`
-        : `🟡 ไม่พบสายทาง อบจ. ในระยะ ${coordThresholdMeters} ม. (ใกล้สุด ${formatDistance(best.distMeters)})`
-      : "ไม่พบข้อมูลเส้นทางในระบบ";
 
     const cardsHtml = nearestList
       .map((item, idx) => {
         const r = item.road;
-        const nearBadgeClass = item.distMeters <= coordThresholdMeters ? "badge-distance is-near" : "badge-distance";
         const phoneHref = sanitizeTelHref(r.phone);
         const callBtn =
           r.phone && phoneHref
@@ -1378,7 +1367,7 @@
         return `
           <article class="road-card">
             <div class="card-badges">
-              <span class="badge ${nearBadgeClass}">อันดับ ${idx + 1} • ห่าง ~${escapeHtml(formatDistance(item.distMeters))}</span>
+              <span class="badge badge-distance">อันดับ ${idx + 1} • ห่าง ~${escapeHtml(formatDistance(item.distMeters))}</span>
               <span class="badge badge-code">${escapeHtml(r.code)}</span>
               ${r.district ? `<span class="badge badge-district">อ.${escapeHtml(r.district)}</span>` : ""}
             </div>
@@ -1401,13 +1390,12 @@
       .join("");
 
     coordResultEl.innerHTML = `
-      <div class="verdict-card ${isNear ? "is-near" : ""}">
-        <p class="verdict-title">${escapeHtml(verdictTitle)}</p>
+      <div class="verdict-card">
         <div class="verdict-meta">
           <span>Lat, Lon: <strong>${coord.lat.toFixed(6)}, ${coord.lon.toFixed(6)}</strong></span>
           <span>UTM 47N: <strong>E ${utm.easting}, N ${utm.northing}</strong></span>
         </div>
-        <p class="verdict-disclaimer">หมายเหตุ: คำนวณระยะจากแนวกึ่งกลางถนน (Centerline) เป็นการตรวจสอบเบื้องต้น กรุณาติดต่อช่างผู้รับผิดชอบเพื่อยืนยันแนวเขตทาง</p>
+        <p class="verdict-disclaimer">ตรวจสอบตำแหน่งเทียบแนวสายทางบนแผนที่ด้านบน และติดต่อช่างผู้รับผิดชอบเพื่อยืนยันแนวเขตทางจริง</p>
         <div class="verdict-actions">
           <a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">เปิดจุดนี้ใน Google Maps</a>
         </div>
@@ -1482,20 +1470,6 @@
         return;
       }
       runCoordinateCheck(parsed);
-    });
-  }
-
-  for (const chip of thresholdChips) {
-    chip.addEventListener("click", () => {
-      const val = Number(chip.getAttribute("data-threshold"));
-      if (!Number.isFinite(val) || val <= 0) return;
-      coordThresholdMeters = val;
-      for (const el of thresholdChips) {
-        el.setAttribute("aria-pressed", String(el === chip));
-      }
-      if (lastCheckedCoord) {
-        runCoordinateCheck(lastCheckedCoord);
-      }
     });
   }
 
