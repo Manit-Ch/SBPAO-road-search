@@ -981,6 +981,553 @@
     managerDialog.close();
   });
 
+  // ========================================================================
+  // Coordinate Checker (Lat/Lon + UTM 47N + GPS) & Interactive Leaflet Map
+  // ========================================================================
+  const tabSearchBtn = document.getElementById("tab-search");
+  const tabMapBtn = document.getElementById("tab-map");
+  const panelSearch = document.getElementById("panel-search");
+  const panelMap = document.getElementById("panel-map");
+  const coordForm = document.getElementById("coord-form");
+  const coordInput = document.getElementById("coord-input");
+  const clearCoordBtn = document.getElementById("clear-coord-btn");
+  const gpsBtn = document.getElementById("gps-btn");
+  const coordError = document.getElementById("coord-error");
+  const coordResultEl = document.getElementById("coord-result");
+  const roadMapEl = document.getElementById("road-map");
+  const thresholdChips = Array.from(document.querySelectorAll(".threshold-chip"));
+
+  let coordThresholdMeters = 30;
+  let lastCheckedCoord = null;
+  let leafletMap = null;
+  let roadLayersByCode = new Map();
+  let checkMarker = null;
+  let highlightedCode = null;
+
+  const WGS84_A = 6378137.0;
+  const WGS84_F = 1 / 298.257223563;
+  const WGS84_E2 = 2 * WGS84_F - WGS84_F * WGS84_F;
+  const WGS84_EP2 = WGS84_E2 / (1 - WGS84_E2);
+  const UTM47_LON0 = (99 * Math.PI) / 180;
+  const UTM_K0 = 0.9996;
+
+  function utm47ToLatLon(easting, northing) {
+    const x = easting - 500000.0;
+    const y = northing;
+    const m = y / UTM_K0;
+    const e2 = WGS84_E2;
+    const e4 = e2 * e2;
+    const e6 = e4 * e2;
+    const mu = m / (WGS84_A * (1 - e2 / 4 - (3 * e4) / 64 - (5 * e6) / 256));
+    const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+    const phi1 =
+      mu +
+      ((3 * e1) / 2 - (27 * Math.pow(e1, 3)) / 32) * Math.sin(2 * mu) +
+      ((21 * e1 * e1) / 16 - (55 * Math.pow(e1, 4)) / 32) * Math.sin(4 * mu) +
+      ((151 * Math.pow(e1, 3)) / 96) * Math.sin(6 * mu) +
+      ((1097 * Math.pow(e1, 4)) / 512) * Math.sin(8 * mu);
+
+    const sinPhi1 = Math.sin(phi1);
+    const cosPhi1 = Math.cos(phi1);
+    const tanPhi1 = Math.tan(phi1);
+    const n1 = WGS84_A / Math.sqrt(1 - e2 * sinPhi1 * sinPhi1);
+    const t1 = tanPhi1 * tanPhi1;
+    const c1 = WGS84_EP2 * cosPhi1 * cosPhi1;
+    const r1 = (WGS84_A * (1 - e2)) / Math.pow(1 - e2 * sinPhi1 * sinPhi1, 1.5);
+    const d = x / (n1 * UTM_K0);
+
+    const latRad =
+      phi1 -
+      ((n1 * tanPhi1) / r1) *
+        ((d * d) / 2 -
+          ((5 + 3 * t1 + 10 * c1 - 4 * c1 * c1 - 9 * WGS84_EP2) * Math.pow(d, 4)) / 24 +
+          ((61 + 90 * t1 + 298 * c1 + 45 * t1 * t1 - 252 * WGS84_EP2 - 3 * c1 * c1) * Math.pow(d, 6)) / 720);
+
+    const lonRad =
+      UTM47_LON0 +
+      (d -
+        ((1 + 2 * t1 + c1) * Math.pow(d, 3)) / 6 +
+        ((5 - 2 * c1 + 28 * t1 - 3 * c1 * c1 + 8 * WGS84_EP2 + 24 * t1 * t1) * Math.pow(d, 5)) / 120) /
+        cosPhi1;
+
+    return {
+      lat: (latRad * 180) / Math.PI,
+      lon: (lonRad * 180) / Math.PI,
+    };
+  }
+
+  function latLonToUtm47(lat, lon) {
+    const phi = (lat * Math.PI) / 180;
+    const lam = (lon * Math.PI) / 180;
+    const sinPhi = Math.sin(phi);
+    const cosPhi = Math.cos(phi);
+    const tanPhi = Math.tan(phi);
+    const e2 = WGS84_E2;
+    const e4 = e2 * e2;
+    const e6 = e4 * e2;
+    const n = WGS84_A / Math.sqrt(1 - e2 * sinPhi * sinPhi);
+    const t = tanPhi * tanPhi;
+    const c = WGS84_EP2 * cosPhi * cosPhi;
+    const a = cosPhi * (lam - UTM47_LON0);
+    const m =
+      WGS84_A *
+      ((1 - e2 / 4 - (3 * e4) / 64 - (5 * e6) / 256) * phi -
+        ((3 * e2) / 8 + (3 * e4) / 32 + (45 * e6) / 1024) * Math.sin(2 * phi) +
+        ((15 * e4) / 256 + (45 * e6) / 1024) * Math.sin(4 * phi) -
+        ((35 * e6) / 3072) * Math.sin(6 * phi));
+
+    const easting =
+      UTM_K0 *
+        n *
+        (a +
+          ((1 - t + c) * Math.pow(a, 3)) / 6 +
+          ((5 - 18 * t + t * t + 72 * c - 58 * WGS84_EP2) * Math.pow(a, 5)) / 120) +
+      500000.0;
+    const northing =
+      UTM_K0 *
+      (m +
+        n *
+          tanPhi *
+          ((a * a) / 2 +
+            ((5 - t + 9 * c + 4 * c * c) * Math.pow(a, 4)) / 24 +
+            ((61 - 58 * t + t * t + 600 * c - 330 * WGS84_EP2) * Math.pow(a, 6)) / 720));
+
+    return { easting: Math.round(easting), northing: Math.round(northing) };
+  }
+
+  function parseCoordinateInput(rawInput) {
+    const text = String(rawInput ?? "").trim();
+    if (!text) return null;
+
+    // 1) Google Maps URL patterns: @lat,lon or q=lat,lon or !3dlat!4dlon
+    const urlMatch =
+      text.match(/@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/) ||
+      text.match(/[?&](?:q|ll|query)=(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/i) ||
+      text.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{2,3}\.\d+)/);
+    if (urlMatch) {
+      const lat = Number(urlMatch[1]);
+      const lon = Number(urlMatch[2]);
+      if (lat >= 5 && lat <= 21 && lon >= 97 && lon <= 106) {
+        return { lat, lon, inputType: "Google Maps" };
+      }
+    }
+
+    // 2) Generic two-number extraction (Lat/Lon or UTM 47N)
+    const nums = text.match(/-?\d+(?:\.\d+)?/g);
+    if (!nums || nums.length < 2) return null;
+    const a = Number(nums[0]);
+    const b = Number(nums[1]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+
+    // UTM Zone 47N (large meter values)
+    if (a > 100000 && b > 100000) {
+      const easting = a < b ? a : b;
+      const northing = a < b ? b : a;
+      if (easting >= 160000 && easting <= 950000 && northing >= 500000 && northing <= 2500000) {
+        const converted = utm47ToLatLon(easting, northing);
+        if (converted.lat >= 5 && converted.lat <= 21 && converted.lon >= 97 && converted.lon <= 106) {
+          return { lat: converted.lat, lon: converted.lon, inputType: "UTM 47N" };
+        }
+      }
+      return null;
+    }
+
+    // Lat, Lon (auto-swap if user entered Lon, Lat)
+    if (a >= 5 && a <= 21 && b >= 97 && b <= 106) {
+      return { lat: a, lon: b, inputType: "Lat/Lon" };
+    }
+    if (b >= 5 && b <= 21 && a >= 97 && a <= 106) {
+      return { lat: b, lon: a, inputType: "Lat/Lon" };
+    }
+    return null;
+  }
+
+  function pointToSegmentDistance(lat, lon, p1, p2) {
+    const mPerDegLat = 111320;
+    const mPerDegLon = 111320 * Math.cos((lat * Math.PI) / 180);
+    const x1 = (p1[1] - lon) * mPerDegLon;
+    const y1 = (p1[0] - lat) * mPerDegLat;
+    const x2 = (p2[1] - lon) * mPerDegLon;
+    const y2 = (p2[0] - lat) * mPerDegLat;
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    let t = 0;
+    if (lenSq > 0) {
+      t = Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / lenSq));
+    }
+    const cx = x1 + t * dx;
+    const cy = y1 + t * dy;
+    const dist = Math.hypot(cx, cy);
+    const closestLat = p1[0] + t * (p2[0] - p1[0]);
+    const closestLon = p1[1] + t * (p2[1] - p1[1]);
+    return { dist, closestPoint: [closestLat, closestLon] };
+  }
+
+  function findNearestRoads(lat, lon, limit = 3) {
+    const geoMap = window.ROADS_GEO;
+    if (!geoMap || typeof geoMap !== "object") return [];
+
+    const roadByCode = new Map(allRoads.map((r) => [r.code, r]));
+    const results = [];
+
+    for (const [code, entry] of Object.entries(geoMap)) {
+      if (!entry || !Array.isArray(entry.segments)) continue;
+      let bestDist = Infinity;
+      let bestPoint = null;
+
+      for (const seg of entry.segments) {
+        for (let i = 0; i < seg.length - 1; i++) {
+          const res = pointToSegmentDistance(lat, lon, seg[i], seg[i + 1]);
+          if (res.dist < bestDist) {
+            bestDist = res.dist;
+            bestPoint = res.closestPoint;
+          }
+        }
+      }
+
+      if (bestPoint) {
+        results.push({
+          code,
+          road: roadByCode.get(code) || {
+            code,
+            name: code,
+            district: "",
+            subdistrict: "",
+            length_km: "",
+            owner: "",
+            position: "",
+            phone: "",
+            phone_alt: "",
+            note: "",
+          },
+          distMeters: bestDist,
+          closestPoint: bestPoint,
+        });
+      }
+    }
+
+    results.sort((a, b) => a.distMeters - b.distMeters);
+    return results.slice(0, limit);
+  }
+
+  function formatDistance(meters) {
+    if (meters < 1000) {
+      return `${Math.round(meters)} ม.`;
+    }
+    return `${(meters / 1000).toFixed(2)} กม.`;
+  }
+
+  function initRoadMap() {
+    if (leafletMap || !roadMapEl || typeof L === "undefined") return;
+
+    leafletMap = L.map(roadMapEl, {
+      center: [14.5289, 100.9102],
+      zoom: 10,
+      zoomControl: true,
+    });
+
+    const satLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        attribution: "ภาพถ่ายดาวเทียม Esri",
+      }
+    );
+    const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap",
+    });
+
+    satLayer.addTo(leafletMap);
+    L.control
+      .layers(
+        {
+          "ภาพถ่ายดาวเทียม": satLayer,
+          "แผนที่ถนน (OSM)": osmLayer,
+        },
+        null,
+        { position: "topright" }
+      )
+      .addTo(leafletMap);
+
+    const geoMap = window.ROADS_GEO || {};
+    const roadByCode = new Map(allRoads.map((r) => [r.code, r]));
+
+    for (const [code, entry] of Object.entries(geoMap)) {
+      if (!entry || !Array.isArray(entry.segments)) continue;
+      const road = roadByCode.get(code);
+      const layer = L.polyline(entry.segments, {
+        color: "#38bdf8",
+        weight: 4,
+        opacity: 0.9,
+      }).addTo(leafletMap);
+
+      const ownerName = road ? escapeHtml(road.owner || "-") : "-";
+      const roadName = road ? escapeHtml(road.name || code) : escapeHtml(code);
+      const phone = road ? road.phone : "";
+      const telHref = sanitizeTelHref(phone);
+      const callLink =
+        phone && telHref
+          ? `<br><a class="map-popup-call" href="${escapeHtml(telHref)}">โทร ${escapeHtml(phone)}</a>`
+          : "";
+
+      layer.bindPopup(
+        `<div class="map-popup">
+          <div class="map-popup-code">${escapeHtml(code)}</div>
+          <div>${roadName}</div>
+          <div>ผู้รับผิดชอบ: <strong>${ownerName}</strong></div>
+          ${callLink}
+        </div>`
+      );
+      roadLayersByCode.set(code, layer);
+    }
+
+    leafletMap.on("click", (ev) => {
+      const lat = Number(ev.latlng.lat.toFixed(6));
+      const lon = Number(ev.latlng.lng.toFixed(6));
+      if (coordInput) {
+        coordInput.value = `${lat}, ${lon}`;
+        if (clearCoordBtn) clearCoordBtn.hidden = false;
+      }
+      runCoordinateCheck({ lat, lon, inputType: "แผนที่" });
+    });
+  }
+
+  function updateMapOverlay(lat, lon, nearest) {
+    if (!leafletMap || typeof L === "undefined") return;
+
+    if (highlightedCode && roadLayersByCode.has(highlightedCode)) {
+      roadLayersByCode.get(highlightedCode).setStyle({ color: "#38bdf8", weight: 4, opacity: 0.9 });
+    }
+    if (checkMarker) {
+      leafletMap.removeLayer(checkMarker);
+      checkMarker = null;
+    }
+
+    checkMarker = L.circleMarker([lat, lon], {
+      radius: 8,
+      color: "#ffffff",
+      weight: 2.5,
+      fillColor: "#ef4444",
+      fillOpacity: 1,
+    })
+      .addTo(leafletMap)
+      .bindPopup(`<strong>จุดที่ตรวจสอบ</strong><br>${lat.toFixed(6)}, ${lon.toFixed(6)}`)
+      .openPopup();
+
+    if (nearest && nearest.closestPoint) {
+      highlightedCode = nearest.code;
+      const layer = roadLayersByCode.get(nearest.code);
+      if (layer) {
+        layer.setStyle({ color: "#facc15", weight: 6, opacity: 1 });
+        layer.bringToFront();
+      }
+
+      const bounds = L.latLngBounds([[lat, lon], nearest.closestPoint]);
+      leafletMap.fitBounds(bounds.pad(0.45), { maxZoom: 17 });
+    } else {
+      leafletMap.setView([lat, lon], 15);
+    }
+  }
+
+  function renderCoordinateResult(coord, nearestList) {
+    if (!coordResultEl) return;
+    const best = nearestList[0];
+    const isNear = Boolean(best && best.distMeters <= coordThresholdMeters);
+    const utm = latLonToUtm47(coord.lat, coord.lon);
+    const gmapsUrl = `https://www.google.com/maps?q=${coord.lat.toFixed(6)},${coord.lon.toFixed(6)}`;
+
+    const verdictTitle = best
+      ? isNear
+        ? `🟢 อยู่ในระยะใกล้สายทาง อบจ. (${formatDistance(best.distMeters)} ≤ ${coordThresholdMeters} ม.)`
+        : `🟡 ไม่พบสายทาง อบจ. ในระยะ ${coordThresholdMeters} ม. (ใกล้สุด ${formatDistance(best.distMeters)})`
+      : "ไม่พบข้อมูลเส้นทางในระบบ";
+
+    const cardsHtml = nearestList
+      .map((item, idx) => {
+        const r = item.road;
+        const nearBadgeClass = item.distMeters <= coordThresholdMeters ? "badge-distance is-near" : "badge-distance";
+        const phoneHref = sanitizeTelHref(r.phone);
+        const callBtn =
+          r.phone && phoneHref
+            ? `<a href="${escapeHtml(phoneHref)}" class="call-btn" aria-label="โทรหา ${escapeHtml(r.owner)} เบอร์ ${escapeHtml(r.phone)}">
+                <span>โทร ${escapeHtml(r.phone)}</span>
+              </a>
+              <button type="button" class="copy-btn" data-copy-phone="${escapeHtml(r.phone)}">คัดลอก</button>`
+            : "";
+
+        return `
+          <article class="road-card">
+            <div class="card-badges">
+              <span class="badge ${nearBadgeClass}">อันดับ ${idx + 1} • ห่าง ~${escapeHtml(formatDistance(item.distMeters))}</span>
+              <span class="badge badge-code">${escapeHtml(r.code)}</span>
+              ${r.district ? `<span class="badge badge-district">อ.${escapeHtml(r.district)}</span>` : ""}
+            </div>
+            <div class="card-title-block">
+              <h3 class="road-title">${escapeHtml(r.name)}</h3>
+            </div>
+            <div class="owner-box">
+              <span class="owner-label">ผู้รับผิดชอบสายทาง</span>
+              <p class="owner-name">${escapeHtml(r.owner || "-")}</p>
+            </div>
+            <div class="card-contact">
+              <div class="call-row">
+                ${callBtn}
+              </div>
+              <button type="button" class="btn btn-secondary" data-focus-road="${escapeHtml(item.code)}">ดูสายทางนี้บนแผนที่</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    coordResultEl.innerHTML = `
+      <div class="verdict-card ${isNear ? "is-near" : ""}">
+        <p class="verdict-title">${escapeHtml(verdictTitle)}</p>
+        <div class="verdict-meta">
+          <span>Lat, Lon: <strong>${coord.lat.toFixed(6)}, ${coord.lon.toFixed(6)}</strong></span>
+          <span>UTM 47N: <strong>E ${utm.easting}, N ${utm.northing}</strong></span>
+        </div>
+        <p class="verdict-disclaimer">หมายเหตุ: คำนวณระยะจากแนวกึ่งกลางถนน (Centerline) เป็นการตรวจสอบเบื้องต้น กรุณาติดต่อช่างผู้รับผิดชอบเพื่อยืนยันแนวเขตทาง</p>
+        <div class="verdict-actions">
+          <a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">เปิดจุดนี้ใน Google Maps</a>
+        </div>
+      </div>
+      <div class="nearest-list">${cardsHtml}</div>
+    `;
+    coordResultEl.hidden = false;
+  }
+
+  function runCoordinateCheck(coord) {
+    lastCheckedCoord = coord;
+    if (coordError) coordError.hidden = true;
+    const nearest = findNearestRoads(coord.lat, coord.lon, 3);
+    renderCoordinateResult(coord, nearest);
+    updateMapOverlay(coord.lat, coord.lon, nearest[0] || null);
+  }
+
+  function setActiveTab(tabName) {
+    const isMap = tabName === "map";
+    if (tabSearchBtn) tabSearchBtn.setAttribute("aria-selected", String(!isMap));
+    if (tabMapBtn) tabMapBtn.setAttribute("aria-selected", String(isMap));
+    if (panelSearch) panelSearch.hidden = isMap;
+    if (panelMap) panelMap.hidden = !isMap;
+
+    if (isMap) {
+      initRoadMap();
+      if (leafletMap) {
+        setTimeout(() => leafletMap.invalidateSize(), 60);
+      }
+    } else {
+      updateDistrictToggleUI();
+    }
+  }
+
+  if (tabSearchBtn) {
+    tabSearchBtn.addEventListener("click", () => setActiveTab("search"));
+  }
+  if (tabMapBtn) {
+    tabMapBtn.addEventListener("click", () => setActiveTab("map"));
+  }
+
+  if (coordInput) {
+    coordInput.addEventListener("input", () => {
+      if (clearCoordBtn) clearCoordBtn.hidden = coordInput.value.length === 0;
+      if (coordError) coordError.hidden = true;
+    });
+  }
+
+  if (clearCoordBtn && coordInput) {
+    clearCoordBtn.addEventListener("click", () => {
+      coordInput.value = "";
+      clearCoordBtn.hidden = true;
+      if (coordError) coordError.hidden = true;
+      coordInput.focus();
+    });
+  }
+
+  if (coordForm && coordInput) {
+    coordForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const parsed = parseCoordinateInput(coordInput.value);
+      if (!parsed) {
+        if (coordError) {
+          coordError.textContent = "รูปแบบพิกัดไม่ถูกต้อง กรุณากรอก Lat, Lon (เช่น 14.5289, 100.9102) หรือ UTM 47N (เช่น 705820, 1606850)";
+          coordError.hidden = false;
+        }
+        coordInput.focus();
+        return;
+      }
+      runCoordinateCheck(parsed);
+    });
+  }
+
+  for (const chip of thresholdChips) {
+    chip.addEventListener("click", () => {
+      const val = Number(chip.getAttribute("data-threshold"));
+      if (!Number.isFinite(val) || val <= 0) return;
+      coordThresholdMeters = val;
+      for (const el of thresholdChips) {
+        el.setAttribute("aria-pressed", String(el === chip));
+      }
+      if (lastCheckedCoord) {
+        runCoordinateCheck(lastCheckedCoord);
+      }
+    });
+  }
+
+  if (gpsBtn) {
+    gpsBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        showToast("อุปกรณ์นี้ไม่รองรับการดึงพิกัด GPS");
+        return;
+      }
+      gpsBtn.disabled = true;
+      showToast("กำลังค้นหาตำแหน่ง GPS...");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          gpsBtn.disabled = false;
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lon = Number(pos.coords.longitude.toFixed(6));
+          if (coordInput) {
+            coordInput.value = `${lat}, ${lon}`;
+            if (clearCoordBtn) clearCoordBtn.hidden = false;
+          }
+          runCoordinateCheck({ lat, lon, inputType: "GPS" });
+          showToast("ดึงพิกัด GPS เรียบร้อยแล้ว");
+        },
+        () => {
+          gpsBtn.disabled = false;
+          showToast("ไม่สามารถดึงพิกัด GPS ได้ กรุณาอนุญาตสิทธิ์ตำแหน่ง");
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+  }
+
+  if (coordResultEl) {
+    coordResultEl.addEventListener("click", (event) => {
+      const copyBtn = event.target.closest("[data-copy-phone]");
+      if (copyBtn) {
+        const phone = copyBtn.getAttribute("data-copy-phone");
+        if (phone) copyPhoneNumber(phone);
+        return;
+      }
+      const focusBtn = event.target.closest("[data-focus-road]");
+      if (focusBtn && leafletMap) {
+        const code = focusBtn.getAttribute("data-focus-road");
+        const layer = roadLayersByCode.get(code);
+        if (layer) {
+          leafletMap.fitBounds(layer.getBounds().pad(0.2));
+          layer.openPopup();
+          roadMapEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+    });
+  }
+
   // Boot
   applyTheme(getSavedTheme());
   loadInitialData();

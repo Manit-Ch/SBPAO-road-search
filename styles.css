@@ -558,6 +558,227 @@ a {
 }
 
 /* ==========================================================================
+   Mode Tabs (Search / Coordinate Checker & Map)
+   ========================================================================== */
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.35rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.mode-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-block-size: 44px;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: clamp(0.9rem, 0.84rem + 0.2vw, 1rem);
+  cursor: pointer;
+}
+
+.mode-tab:hover {
+  background: var(--surface-muted);
+  color: var(--text-strong);
+}
+
+.mode-tab[aria-selected="true"] {
+  background: var(--brand-solid);
+  color: var(--brand-on-solid);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   Coordinate Checker & Interactive Map
+   ========================================================================== */
+
+.coord-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.05rem;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 1rem;
+}
+
+.coord-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.coord-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.coord-gps-btn {
+  min-block-size: 42px;
+  font-size: 0.92rem;
+}
+
+@media (pointer: coarse) {
+  .coord-gps-btn {
+    min-block-size: 44px;
+  }
+}
+
+.threshold-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.threshold-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.coord-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.coord-result[hidden] {
+  display: none;
+}
+
+.verdict-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 5px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1.05rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.verdict-card.is-near {
+  border-inline-start-color: var(--call);
+  background: var(--call-soft);
+}
+
+.verdict-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.verdict-card.is-near .verdict-title {
+  color: var(--call-soft-text);
+}
+
+.verdict-meta {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.verdict-disclaimer {
+  font-size: 0.82rem;
+  color: var(--text-subtle);
+}
+
+.verdict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.nearest-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+}
+
+.badge-distance {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-border);
+}
+
+.badge-distance.is-near {
+  background: var(--call-soft);
+  color: var(--call-soft-text);
+  border-color: var(--call-soft-border);
+}
+
+.map-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 1rem;
+}
+
+.map-card-header {
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-muted);
+}
+
+.map-hint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.road-map {
+  width: 100%;
+  block-size: clamp(280px, 44dvh, 460px);
+  background: #0f172a;
+  z-index: 1;
+}
+
+.map-popup {
+  font-family: "Sarabun", sans-serif;
+  color: #0f172a;
+  line-height: 1.45;
+  min-width: 190px;
+}
+
+.map-popup-code {
+  font-weight: 700;
+  color: #0f2b5b;
+}
+
+.map-popup-call {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 6px;
+  background: #047857;
+  color: #ffffff !important;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ==========================================================================
    Buttons
    ========================================================================== */
 
