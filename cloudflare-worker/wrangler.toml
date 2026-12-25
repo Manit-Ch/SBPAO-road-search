@@ -1,0 +1,4 @@
+name = "sbpao-qr-resolver"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+account_id = "3eb8068c64ccebd55e9beebfe6b1ebac"

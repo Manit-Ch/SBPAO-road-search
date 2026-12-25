@@ -997,6 +997,8 @@
   const roadMapEl = document.getElementById("road-map");
   const thresholdChips = Array.from(document.querySelectorAll(".threshold-chip"));
 
+  // ตั้งค่า URL ของ Cloudflare Worker สำหรับคลายลิงก์ย่อ QR (เช่น https://sbpao-qr-resolver.xxx.workers.dev)
+  const SHORT_URL_RESOLVER_ENDPOINT = "https://sbpao-qr-resolver.m-choosrijan.workers.dev";
   let coordThresholdMeters = 30;
   let lastCheckedCoord = null;
   let leafletMap = null;
@@ -1468,6 +1470,10 @@
       event.preventDefault();
       const parsed = parseCoordinateInput(coordInput.value);
       if (!parsed) {
+        if (sanitizeHttpUrl(coordInput.value)) {
+          resolveShortUrlAndCheck(coordInput.value);
+          return;
+        }
         if (coordError) {
           coordError.textContent = "รูปแบบพิกัดไม่ถูกต้อง กรุณากรอก Lat, Lon (เช่น 14.5289, 100.9102) หรือ UTM 47N (เช่น 705820, 1606850)";
           coordError.hidden = false;
@@ -1613,6 +1619,68 @@
     }
   }
 
+  async function resolveShortUrlAndCheck(rawUrl) {
+    const safeShortUrl = sanitizeHttpUrl(rawUrl);
+    if (!safeShortUrl) return false;
+
+    if (SHORT_URL_RESOLVER_ENDPOINT) {
+      if (coordError) coordError.hidden = true;
+      showToast("กำลังคลายลิงก์ย่อเพื่อดึงพิกัด...");
+      try {
+        const apiUrl = `${SHORT_URL_RESOLVER_ENDPOINT.replace(/\/$/, "")}/?url=${encodeURIComponent(safeShortUrl)}`;
+        const resp = await fetch(apiUrl, { method: "GET" });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.ok && Number.isFinite(data.lat) && Number.isFinite(data.lon)) {
+            const lat = Number(data.lat.toFixed(6));
+            const lon = Number(data.lon.toFixed(6));
+            if (coordInput) {
+              coordInput.value = `${lat}, ${lon}`;
+              if (clearCoordBtn) clearCoordBtn.hidden = false;
+            }
+            runCoordinateCheck({ lat, lon, inputType: "QR Short URL" });
+            showToast("ดึงพิกัดจาก QR ลิงก์ย่อเรียบร้อยแล้ว");
+            return true;
+          }
+          if (data && data.ok && data.finalUrl) {
+            const parsedFinal = parseCoordinateInput(data.finalUrl);
+            if (parsedFinal) {
+              if (coordInput) {
+                coordInput.value = `${parsedFinal.lat.toFixed(6)}, ${parsedFinal.lon.toFixed(6)}`;
+                if (clearCoordBtn) clearCoordBtn.hidden = false;
+              }
+              runCoordinateCheck(parsedFinal);
+              showToast("ดึงพิกัดจาก QR ลิงก์ย่อเรียบร้อยแล้ว");
+              return true;
+            }
+          }
+        }
+      } catch {
+        // Fall through to manual open-link helper card.
+      }
+    }
+
+    if (coordResultEl) {
+      if (coordError) coordError.hidden = true;
+      coordResultEl.innerHTML = `
+        <div class="verdict-card">
+          <p class="verdict-title">QR นี้เป็นลิงก์ย่อ (ไม่มีพิกัดในตัวลิงก์)</p>
+          <p class="verdict-disclaimer">
+            เว็บเบราว์เซอร์ไม่สามารถเปิดลิงก์ย่อ (เช่น <code>q.me-qr.com</code>, <code>maps.app.goo.gl</code>) แทนผู้ใช้ได้โดยตรง<br>
+            1) แตะปุ่มด้านล่างเพื่อเปิดดูหมุดใน Google Maps<br>
+            2) คัดลอกค่าพิกัด (เช่น <code>14.620878, 100.757498</code> หรือแบบ <code>14°37'15.2"N 100°45'27.0"E</code>) มาวางในช่องด้านบน
+          </p>
+          <div class="verdict-actions">
+            <a href="${escapeHtml(safeShortUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">เปิดลิงก์ QR เพื่อดูพิกัด</a>
+          </div>
+        </div>
+      `;
+      coordResultEl.hidden = false;
+      showToast("พบลิงก์ย่อ — แตะเปิดเพื่อดูพิกัดใน Google Maps");
+    }
+    return true;
+  }
+
   function handleQrDecodedText(rawText) {
     const cleaned = String(rawText ?? "").trim();
     if (!cleaned) return false;
@@ -1625,32 +1693,14 @@
     if (parsed) {
       runCoordinateCheck(parsed);
       showToast("สแกน QR พิกัดเรียบร้อยแล้ว");
+    } else if (sanitizeHttpUrl(cleaned)) {
+      resolveShortUrlAndCheck(cleaned);
     } else {
-      const safeShortUrl = sanitizeHttpUrl(cleaned);
-      if (safeShortUrl && coordResultEl) {
-        if (coordError) coordError.hidden = true;
-        coordResultEl.innerHTML = `
-          <div class="verdict-card">
-            <p class="verdict-title">QR นี้เป็นลิงก์ย่อ (ไม่มีพิกัดในตัวลิงก์)</p>
-            <p class="verdict-disclaimer">
-              เว็บเบราว์เซอร์ไม่สามารถเปิดลิงก์ย่อ (เช่น <code>q.me-qr.com</code>, <code>maps.app.goo.gl</code>) แทนผู้ใช้ได้โดยตรง<br>
-              1) แตะปุ่มด้านล่างเพื่อเปิดดูหมุดใน Google Maps<br>
-              2) คัดลอกค่าพิกัด (เช่น <code>14.620878, 100.757498</code> หรือแบบ <code>14°37'15.2"N 100°45'27.0"E</code>) มาวางในช่องด้านบน
-            </p>
-            <div class="verdict-actions">
-              <a href="${escapeHtml(safeShortUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">เปิดลิงก์ QR เพื่อดูพิกัด</a>
-            </div>
-          </div>
-        `;
-        coordResultEl.hidden = false;
-        showToast("พบลิงก์ย่อ — แตะเปิดเพื่อดูพิกัดใน Google Maps");
-      } else {
-        if (coordError) {
-          coordError.textContent = "พบข้อความจาก QR Code แต่ไม่พบพิกัดที่รองรับ (Lat/Lon, DMS, UTM 47N, Google Maps หรือ geo:)";
-          coordError.hidden = false;
-        }
-        showToast("สแกน QR ได้ แต่ไม่ใช่รูปแบบพิกัด");
+      if (coordError) {
+        coordError.textContent = "พบข้อความจาก QR Code แต่ไม่พบพิกัดที่รองรับ (Lat/Lon, DMS, UTM 47N, Google Maps หรือ geo:)";
+        coordError.hidden = false;
       }
+      showToast("สแกน QR ได้ แต่ไม่ใช่รูปแบบพิกัด");
     }
     return true;
   }
