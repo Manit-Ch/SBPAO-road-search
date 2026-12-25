@@ -627,6 +627,12 @@ a {
   flex-wrap: wrap;
 }
 
+.coord-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
 .coord-gps-btn {
   min-block-size: 42px;
   font-size: 0.92rem;
@@ -738,14 +744,45 @@ a {
 }
 
 .map-card-header {
-  padding: 0.65rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.85rem;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--surface-muted);
 }
 
 .map-hint {
+  flex: 1 1 180px;
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+.map-fullscreen-btn {
+  flex: 0 0 auto;
+  min-block-size: 38px;
+  padding: 0.35rem 0.78rem;
+  font-size: 0.88rem;
+}
+
+@media (pointer: coarse) {
+  .map-fullscreen-btn {
+    min-block-size: 44px;
+  }
+}
+
+.map-fullscreen-btn .fs-expand,
+.map-fullscreen-btn .fs-collapse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.map-fullscreen-btn[aria-pressed="false"] .fs-collapse,
+.map-fullscreen-btn[aria-pressed="true"] .fs-expand {
+  display: none;
 }
 
 .road-map {
@@ -753,6 +790,87 @@ a {
   block-size: clamp(280px, 44dvh, 460px);
   background: #0f172a;
   z-index: 1;
+}
+
+/* Cross-browser CSS fullscreen overlay (works on iOS Safari, Android Chrome, and PC) */
+body.map-fullscreen-open {
+  overflow: hidden;
+}
+
+.map-card.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  width: 100vw;
+  block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-card.is-fullscreen .map-card-header {
+  padding-top: max(0.6rem, env(safe-area-inset-top, 0px));
+  padding-left: max(0.85rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.85rem, env(safe-area-inset-right, 0px));
+}
+
+.map-card.is-fullscreen .road-map {
+  flex: 1 1 auto;
+  block-size: auto;
+  min-block-size: 0;
+}
+
+/* QR Scanner Dialog */
+.qr-dialog {
+  width: min(460px, calc(100vw - 1.5rem));
+}
+
+.qr-dialog-body {
+  align-items: center;
+  text-align: center;
+}
+
+.qr-status {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--brand);
+}
+
+.qr-video-wrap {
+  position: relative;
+  width: 100%;
+  max-inline-size: 360px;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #000000;
+  border: 2px solid var(--border-strong);
+}
+
+.qr-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.qr-frame {
+  position: absolute;
+  inset: 16%;
+  border: 3px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.qr-hint {
+  margin-bottom: 0;
+}
+
+.qr-actions {
+  justify-content: center;
 }
 
 .map-popup {

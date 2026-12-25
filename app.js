@@ -1099,8 +1099,9 @@
     const text = String(rawInput ?? "").trim();
     if (!text) return null;
 
-    // 1) Google Maps URL patterns: @lat,lon or q=lat,lon or !3dlat!4dlon
+    // 1) Google Maps URL patterns: @lat,lon or q=lat,lon or !3dlat!4dlon or geo:lat,lon
     const urlMatch =
+      text.match(/^geo:(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/i) ||
       text.match(/@(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/) ||
       text.match(/[?&](?:q|ll|query)=(-?\d{1,2}\.\d+)\s*,\s*(-?\d{2,3}\.\d+)/i) ||
       text.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{2,3}\.\d+)/);
@@ -1524,6 +1525,249 @@
           layer.openPopup();
           roadMapEl.scrollIntoView({ behavior: "smooth", block: "center" });
         }
+      }
+    });
+  }
+
+  // Map Fullscreen Toggle (CSS overlay — works on iOS Safari, Android Chrome, and PC)
+  const mapCardEl = document.getElementById("map-card");
+  const mapFullscreenBtn = document.getElementById("map-fullscreen-btn");
+  let isMapFullscreen = false;
+
+  function setMapFullscreen(nextState) {
+    if (!mapCardEl || !mapFullscreenBtn) return;
+    isMapFullscreen = Boolean(nextState);
+    mapCardEl.classList.toggle("is-fullscreen", isMapFullscreen);
+    document.body.classList.toggle("map-fullscreen-open", isMapFullscreen);
+    mapFullscreenBtn.setAttribute("aria-pressed", String(isMapFullscreen));
+    if (leafletMap) {
+      setTimeout(() => leafletMap.invalidateSize(), 80);
+    }
+  }
+
+  if (mapFullscreenBtn) {
+    mapFullscreenBtn.addEventListener("click", () => {
+      setMapFullscreen(!isMapFullscreen);
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && isMapFullscreen) {
+      setMapFullscreen(false);
+    }
+  });
+
+  // QR Code Scanner (native BarcodeDetector with jsQR fallback + image upload)
+  const scanQrBtn = document.getElementById("scan-qr-btn");
+  const qrDialog = document.getElementById("qr-dialog");
+  const closeQrBtn = document.getElementById("close-qr-btn");
+  const cancelQrBtn = document.getElementById("cancel-qr-btn");
+  const qrVideo = document.getElementById("qr-video");
+  const qrStatus = document.getElementById("qr-status");
+  const qrFileInput = document.getElementById("qr-file-input");
+
+  let qrStream = null;
+  let qrScanRaf = null;
+  let qrDetector = null;
+  let qrCanvas = null;
+  let qrCanvasCtx = null;
+
+  function stopQrScanner() {
+    if (qrScanRaf) {
+      cancelAnimationFrame(qrScanRaf);
+      qrScanRaf = null;
+    }
+    if (qrStream) {
+      for (const track of qrStream.getTracks()) {
+        try {
+          track.stop();
+        } catch {
+          // Ignore track stop errors.
+        }
+      }
+      qrStream = null;
+    }
+    if (qrVideo) {
+      qrVideo.srcObject = null;
+    }
+  }
+
+  function closeQrDialog() {
+    stopQrScanner();
+    if (qrDialog && qrDialog.open) {
+      qrDialog.close();
+    }
+  }
+
+  function handleQrDecodedText(rawText) {
+    const cleaned = String(rawText ?? "").trim();
+    if (!cleaned) return false;
+    closeQrDialog();
+    if (coordInput) {
+      coordInput.value = cleaned;
+      if (clearCoordBtn) clearCoordBtn.hidden = false;
+    }
+    const parsed = parseCoordinateInput(cleaned);
+    if (parsed) {
+      runCoordinateCheck(parsed);
+      showToast("สแกน QR พิกัดเรียบร้อยแล้ว");
+    } else {
+      if (coordError) {
+        coordError.textContent = "พบข้อความจาก QR Code แต่ไม่พบพิกัดที่รองรับ (Lat/Lon, UTM 47N, Google Maps หรือ geo:)";
+        coordError.hidden = false;
+      }
+      showToast("สแกน QR ได้ แต่ไม่ใช่รูปแบบพิกัด");
+    }
+    return true;
+  }
+
+  function ensureQrCanvas(width, height) {
+    if (!qrCanvas) {
+      qrCanvas = document.createElement("canvas");
+      qrCanvasCtx = qrCanvas.getContext("2d", { willReadFrequently: true });
+    }
+    if (qrCanvas.width !== width || qrCanvas.height !== height) {
+      qrCanvas.width = width;
+      qrCanvas.height = height;
+    }
+    return qrCanvasCtx;
+  }
+
+  function decodeCanvasWithJsQr(width, height) {
+    if (typeof jsQR !== "function" || !qrCanvasCtx) return null;
+    const imageData = qrCanvasCtx.getImageData(0, 0, width, height);
+    const result = jsQR(imageData.data, imageData.width, imageData.height, {
+      inversionAttempts: "dontInvert",
+    });
+    return result && result.data ? result.data : null;
+  }
+
+  async function scanVideoFrame() {
+    if (!qrDialog || !qrDialog.open || !qrVideo) return;
+    if (qrVideo.readyState >= 2 && qrVideo.videoWidth > 0 && qrVideo.videoHeight > 0) {
+      try {
+        if (qrDetector) {
+          const codes = await qrDetector.detect(qrVideo);
+          if (codes.length > 0 && codes[0].rawValue) {
+            handleQrDecodedText(codes[0].rawValue);
+            return;
+          }
+        } else if (typeof jsQR === "function") {
+          const w = qrVideo.videoWidth;
+          const h = qrVideo.videoHeight;
+          const ctx = ensureQrCanvas(w, h);
+          if (ctx) {
+            ctx.drawImage(qrVideo, 0, 0, w, h);
+            const text = decodeCanvasWithJsQr(w, h);
+            if (text) {
+              handleQrDecodedText(text);
+              return;
+            }
+          }
+        }
+      } catch {
+        // Ignore single-frame detection errors and keep scanning.
+      }
+    }
+    qrScanRaf = requestAnimationFrame(scanVideoFrame);
+  }
+
+  async function startQrScanner() {
+    if (!qrDialog) return;
+    if (qrStatus) qrStatus.textContent = "กำลังเปิดกล้องหลัง...";
+    qrDialog.showModal();
+
+    if ("BarcodeDetector" in window) {
+      try {
+        qrDetector = new BarcodeDetector({ formats: ["qr_code"] });
+      } catch {
+        qrDetector = null;
+      }
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (qrStatus) {
+        qrStatus.textContent = "ไม่สามารถเปิดกล้องได้ (ต้องเปิดผ่าน https://) — กรุณากด “เลือกรูป QR จากเครื่อง” แทน";
+      }
+      return;
+    }
+
+    try {
+      qrStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      if (qrVideo) {
+        qrVideo.srcObject = qrStream;
+        await qrVideo.play();
+      }
+      if (qrStatus) {
+        qrStatus.textContent = "เล็งกล้องไปที่ QR Code พิกัด...";
+      }
+      qrScanRaf = requestAnimationFrame(scanVideoFrame);
+    } catch {
+      if (qrStatus) {
+        qrStatus.textContent = "ไม่ได้รับสิทธิ์เปิดกล้อง — กด “เลือกรูป QR จากเครื่อง” เพื่อสแกนจากรูปภาพได้";
+      }
+    }
+  }
+
+  if (scanQrBtn) {
+    scanQrBtn.addEventListener("click", () => {
+      startQrScanner();
+    });
+  }
+  if (closeQrBtn) {
+    closeQrBtn.addEventListener("click", closeQrDialog);
+  }
+  if (cancelQrBtn) {
+    cancelQrBtn.addEventListener("click", closeQrDialog);
+  }
+  if (qrDialog) {
+    qrDialog.addEventListener("close", stopQrScanner);
+    qrDialog.addEventListener("click", (event) => {
+      if (event.target === qrDialog) closeQrDialog();
+    });
+  }
+
+  if (qrFileInput) {
+    qrFileInput.addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        if (qrStatus) qrStatus.textContent = "กำลังอ่าน QR Code จากรูปภาพ...";
+        const bitmap = await createImageBitmap(file);
+        let decoded = null;
+        if (qrDetector) {
+          try {
+            const codes = await qrDetector.detect(bitmap);
+            if (codes.length > 0 && codes[0].rawValue) decoded = codes[0].rawValue;
+          } catch {
+            // Fall through to jsQR.
+          }
+        }
+        if (!decoded && typeof jsQR === "function") {
+          const maxSide = 1280;
+          const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+          const w = Math.max(1, Math.round(bitmap.width * scale));
+          const h = Math.max(1, Math.round(bitmap.height * scale));
+          const ctx = ensureQrCanvas(w, h);
+          if (ctx) {
+            ctx.drawImage(bitmap, 0, 0, w, h);
+            decoded = decodeCanvasWithJsQr(w, h);
+          }
+        }
+        if (bitmap.close) bitmap.close();
+        if (decoded) {
+          handleQrDecodedText(decoded);
+        } else {
+          if (qrStatus) qrStatus.textContent = "ไม่พบ QR Code ในรูปภาพนี้ กรุณาลองถ่ายให้ชัดขึ้น";
+          showToast("ไม่พบ QR Code ในรูปภาพ");
+        }
+      } catch {
+        if (qrStatus) qrStatus.textContent = "ไม่สามารถอ่านไฟล์รูปภาพนี้ได้";
+      } finally {
+        qrFileInput.value = "";
       }
     });
   }
