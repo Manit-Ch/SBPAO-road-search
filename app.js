@@ -999,7 +999,7 @@
 
   // ตั้งค่า URL ของ Cloudflare Worker สำหรับคลายลิงก์ย่อ QR (เช่น https://sbpao-qr-resolver.xxx.workers.dev)
   const SHORT_URL_RESOLVER_ENDPOINT = "https://sbpao-qr-resolver.m-choosrijan.workers.dev";
-  let coordThresholdMeters = 30;
+  let coordThresholdMeters = 50;
   let lastCheckedCoord = null;
   let leafletMap = null;
   let roadLayersByCode = new Map();
