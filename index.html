@@ -1,21 +1,21 @@
 <!DOCTYPE html>
-<html lang="th" data-theme="dark">
+<html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0f2b5b">
   <script>
     (function () {
-      var theme = "dark";
+      var theme = "light";
       try {
-        if (localStorage.getItem("sbpao_theme") === "light") theme = "light";
+        if (localStorage.getItem("sbpao_theme") === "dark") theme = "dark";
       } catch (e) {}
       document.documentElement.setAttribute("data-theme", theme);
       var cs = document.querySelector('meta[name="color-scheme"]');
       if (cs) cs.setAttribute("content", theme);
       var tc = document.querySelector('meta[name="theme-color"]');
-      if (tc) tc.setAttribute("content", theme === "light" ? "#0f2b5b" : "#0b1220");
+      if (tc) tc.setAttribute("content", theme === "dark" ? "#0b1220" : "#0f2b5b");
     })();
   </script>
   <meta name="description" content="ระบบค้นหาสายทาง อบจ.สระบุรี พร้อมผู้รับผิดชอบและเบอร์โทรศัพท์สำหรับนายช่างรังวัด สำนักงานที่ดิน">
@@ -32,7 +32,7 @@
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
     crossorigin=""
   >
-  <link rel="stylesheet" href="./styles.css?v=20261225-7">
+  <link rel="stylesheet" href="./styles.css?v=20261230-1">
 </head>
 <body>
   <a class="skip-link" href="#results-heading">ข้ามไปยังผลการค้นหา</a>
@@ -57,9 +57,9 @@
           type="button"
           id="theme-toggle-btn"
           class="btn btn-outline-light theme-toggle-btn"
-          aria-pressed="true"
-          aria-label="สลับเป็นโหมดสว่าง"
-          title="สลับเป็นโหมดสว่าง"
+          aria-pressed="false"
+          aria-label="สลับเป็นโหมดมืด"
+          title="สลับเป็นโหมดมืด"
         >
           <span class="theme-option theme-option-dark">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
@@ -441,8 +441,8 @@
     integrity="sha256-MiFMdO6S033m2IJ2mHaQ2ZbOdXZo6CyhcJ26Xgvp/M4="
     crossorigin="anonymous"
   ></script>
-  <script src="./data/roads-data.js?v=20261225-7"></script>
-  <script src="./data/roads-geo.js?v=20261225-7"></script>
-  <script src="./app.js?v=20261225-7"></script>
+  <script src="./data/roads-data.js?v=20261230-1"></script>
+  <script src="./data/roads-geo.js?v=20261230-1"></script>
+  <script src="./app.js?v=20261230-1"></script>
 </body>
 </html>

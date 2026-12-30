@@ -66,14 +66,14 @@
 
   function getSavedTheme() {
     try {
-      return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+      return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
     } catch {
-      return "dark";
+      return "light";
     }
   }
 
   function applyTheme(theme, { persist = false } = {}) {
-    const resolved = theme === "light" ? "light" : "dark";
+    const resolved = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", resolved);
 
     if (colorSchemeMeta) {

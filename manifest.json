@@ -4,8 +4,8 @@
   "description": "โปรแกรมค้นหาสายทาง อบจ.สระบุรี พร้อมชื่อผู้รับผิดชอบและเบอร์ติดต่อสำหรับนายช่างรังวัด สำนักงานที่ดิน",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0b1220",
-  "theme_color": "#0b1220",
+  "background_color": "#f1f5fa",
+  "theme_color": "#0f2b5b",
   "lang": "th",
   "icons": [
     {
